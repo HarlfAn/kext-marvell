@@ -1,6 +1,27 @@
-- name: Compile kext binary
+name: Build Marvell88W8897 Kext
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate macOS SDK and Kernel headers
         run: |
+          SDK_PATH=$(xcrun --sdk macosx --show-sdk-path)
           KERNEL_HEADERS="$SDK_PATH/System/Library/Frameworks/Kernel.framework/Headers"
+          echo "SDK_PATH=$SDK_PATH" >> $GITHUB_ENV
+          echo "KERNEL_HEADERS=$KERNEL_HEADERS" >> $GITHUB_ENV
+          ls -la "$KERNEL_HEADERS/IOKit/IOService.h"
+
+      - name: Compile kext binary
+        run: |
           mkdir -p Marvell88W8897.kext/Contents/MacOS
           clang++ -x c++ \
             -arch x86_64 \
@@ -25,3 +46,14 @@
             -r \
             Marvell88W8897Probe.o \
             -o Marvell88W8897.kext/Contents/MacOS/Marvell88W8897
+
+      - name: Verify kext bundle structure
+        run: |
+          ls -la Marvell88W8897.kext/Contents/MacOS/Marvell88W8897
+          file Marvell88W8897.kext/Contents/MacOS/Marvell88W8897
+
+      - name: Upload kext artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Marvell88W8897.kext
+          path: Marvell88W8897.kext
