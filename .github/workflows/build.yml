@@ -1,0 +1,47 @@
+name: Build Marvell88W8897 Kext
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate macOS SDK
+        run: |
+          SDK_PATH=$(xcrun --sdk macosx --show-sdk-path)
+          echo "SDK_PATH=$SDK_PATH" >> $GITHUB_ENV
+
+      - name: Compile kext binary
+        run: |
+          mkdir -p Marvell88W8897.kext/Contents/MacOS
+          clang++ -x c++ \
+            -arch x86_64 \
+            -isysroot "$SDK_PATH" \
+            -mmacosx-version-min=15.0 \
+            -mkernel \
+            -fno-builtin \
+            -fno-exceptions \
+            -fno-rtti \
+            -DKERNEL \
+            -DAPPLE \
+            -DNeXT \
+            -c Marvell88W8897Probe.cpp -o Marvell88W8897Probe.o
+          ld \
+            -arch x86_64 \
+            -syslibroot "$SDK_PATH" \
+            -macosx_version_min 15.0 \
+            -r \
+            Marvell88W8897Probe.o \
+            -o Marvell88W8897.kext/Contents/MacOS/Marvell88W8897
+
+      - name: Upload kext artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Marvell88W8897.kext
+          path: Marvell88W8897.kext
